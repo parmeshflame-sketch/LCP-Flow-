@@ -1,0 +1,23 @@
+@echo off
+REM ============================================================
+REM   Open Port 5000 in Windows Firewall
+REM   Run as Administrator!
+REM ============================================================
+
+net session >nul 2>nul
+if %errorlevel% neq 0 (
+    echo ERROR: Run as Administrator!
+    pause
+    exit /b 1
+)
+
+echo Opening port 5000 for LCP Monitor...
+
+netsh advfirewall firewall delete rule name="LCP Cooling Monitor" >nul 2>nul
+netsh advfirewall firewall add rule name="LCP Cooling Monitor" dir=in action=allow protocol=TCP localport=5000
+
+echo.
+echo Done! Port 5000 is now open.
+echo Any browser on the network can access http://YOUR_SERVER_IP:5000
+echo.
+pause
