@@ -9,13 +9,25 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Fix for the "safe.directory" error seen in your screenshot
+      - name: Configure Git safe directory
+        run: git config --global --add safe.directory "*"
 
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version: "1.21"
-          cache: false
+          cache: true  # Enable caching for faster builds
+
+      # Initialize module if missing (prevents exit code 1)
+      - name: Initialize Go module (if needed)
+        run: |
+          if [ ! -f go.mod ]; then
+            go mod init github.com/rittal/lcp-monitor
+          fi
 
       - name: Download dependencies
         run: |
@@ -29,7 +41,22 @@ jobs:
           CGO_ENABLED: "0"
         run: go build -ldflags="-s -w" -o LCP_Monitor.exe .
 
-      - name: Upload EXE
+      - name: Create default config files (if not exist)
+        run: |
+          if [ ! -f config.ini ]; then
+            echo "[server]" > config.ini
+            echo "port=8080" >> config.ini
+            echo "[lcp]" >> config.ini
+            echo "api_url=http://192.168.1.100/data" >> config.ini
+          fi
+          if [ ! -f install_autostart.bat ]; then
+            echo 'copy "LCP_Monitor.exe" "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"' > install_autostart.bat
+          fi
+          if [ ! -f firewall_open.bat ]; then
+            echo 'netsh advfirewall firewall add rule name="LCP Monitor" dir=in action=allow program="%CD%\LCP_Monitor.exe" enable=yes' > firewall_open.bat
+          fi
+
+      - name: Upload EXE Artifact
         uses: actions/upload-artifact@v4
         with:
           name: LCP_Monitor_Windows
@@ -38,3 +65,4 @@ jobs:
             config.ini
             install_autostart.bat
             firewall_open.bat
+          if-no-files-found: warn
